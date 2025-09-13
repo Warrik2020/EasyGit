@@ -2,18 +2,26 @@ import subprocess
 import sys
 from pathlib import Path
 
-def run(*args):
+def run_git(*args, check=True):
+    """Run a git command."""
     print(f"[RUNNING] git {' '.join(args)}")
     result = subprocess.run(["git", *args])
-    if result.returncode != 0:
+    if check and result.returncode != 0:
+        sys.exit(result.returncode)
+
+def run_sys(*args, check=True):
+    """Run any system command (like ssh-keygen)."""
+    print(f"[RUNNING] {' '.join(args)}")
+    result = subprocess.run(args)
+    if check and result.returncode != 0:
         sys.exit(result.returncode)
 
 def configure_git():
     name = input("Enter your Git name: ").strip()
     email = input("Enter your Git email: ").strip()
 
-    run("git", "config", "--global", "user.name", name)
-    run("git", "config", "--global", "user.email", email)
+    run_git("config", "--global", "user.name", name)
+    run_git("config", "--global", "user.email", email)
     print("[OK] Git name/email set globally.")
 
 def generate_ssh_key():
@@ -26,7 +34,7 @@ def generate_ssh_key():
         return key_path
 
     print("[INFO] Generating new SSH key...")
-    run("ssh-keygen", "-t", "ed25519", "-C", "git-access", "-f", str(key_path), "-N", "")
+    run_sys("ssh-keygen", "-t", "ed25519", "-C", "git-access", "-f", str(key_path), "-N", "")
     return key_path
 
 def print_ssh_instructions(key_path):
@@ -72,46 +80,46 @@ Usage:
             print("Usage: g remote <repo-url>")
             return
         repo_url = sys.argv[2]
-        run("remote", "add", "origin", repo_url)
-        run("branch", "-M", "main")
-        run("push", "-u", "origin", "main")
+        run_git("remote", "add", "origin", repo_url)
+        run_git("branch", "-M", "main")
+        run_git("push", "-u", "origin", "main")
     elif cmd == "clone":
         if len(sys.argv) < 3:
             print("Usage: g clone <repo-url>")
             return
-        run("clone", sys.argv[2])
+        run_git("clone", sys.argv[2])
     elif cmd == "init":
-        run("init")
+        run_git("init")
     elif cmd == "push":
         message = " ".join(sys.argv[2:]) if len(sys.argv) > 2 else "update"
-        run("add", ".")
-        run("commit", "-m", message)
-        run("push")
+        run_git("add", ".")
+        run_git("commit", "-m", message)
+        run_git("push")
     elif cmd == "pull":
-        run("pull")
+        run_git("pull")
     elif cmd == "status":
-        run("status")
+        run_git("status")
     elif cmd == "log":
-        run("log", "--oneline", "--graph", "--decorate")
+        run_git("log", "--oneline", "--graph", "--decorate")
     elif cmd == "new":
         if len(sys.argv) < 3:
-            print("Usage: g new <branch>")
+            print("Usage: easygit new <branch>")
             return
-        run("checkout", "-b", sys.argv[2])
+        run_git("checkout", "-b", sys.argv[2])
     elif cmd == "switch":
         if len(sys.argv) < 3:
-            print("Usage: g switch <branch>")
+            print("Usage: easygit switch <branch>")
             return
-        run("checkout", sys.argv[2])
+        run_git("checkout", sys.argv[2])
     elif cmd == "merge":
         if len(sys.argv) < 3:
-            print("Usage: g merge <branch>")
+            print("Usage: easygit merge <branch>")
             return
-        run("merge", sys.argv[2])
+        run_git("merge", sys.argv[2])
     elif cmd == "stash":
-        run("stash")
+        run_git("stash")
     elif cmd == "pop":
-        run("stash", "pop")
+        run_git("stash", "pop")
     else:
         print(f"Unknown command: {cmd}")
 
