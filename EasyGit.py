@@ -48,6 +48,16 @@ def print_ssh_instructions(key_path):
     print("GitHub: https://github.com/settings/keys")
     print("GitLab: https://gitlab.com/-/profile/keys\n")
 
+def set_upstream(branch="main", remote="origin"):
+    # Check if upstream is already set
+    result = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
+    if result.returncode != 0:
+        # No upstream, set it
+        run_git("push", "-u", remote, branch)
+
 def main():
     if len(sys.argv) < 2:
         print("""
@@ -77,12 +87,19 @@ Usage:
         print_ssh_instructions(key_path)
     elif cmd == "remote":
         if len(sys.argv) < 3:
-            print("Usage: g remote <repo-url>")
+            print("Usage: easygit remote <repo-url>")
             return
         repo_url = sys.argv[2]
-        run_git("remote", "add", "origin", repo_url)
+
+        result = subprocess.run(["git", "remote"], capture_output=True, text=True)
+        if "origin" not in result.stdout:
+            run_git("remote", "add", "origin", repo_url)
+        else:
+            run_git("remote", "set-url", "origin", repo_url)
+
+        # Ensure main branch exists and push
         run_git("branch", "-M", "main")
-        run_git("push", "-u", "origin", "main")
+        set_upstream("main", "origin")
     elif cmd == "clone":
         if len(sys.argv) < 3:
             print("Usage: g clone <repo-url>")
@@ -92,9 +109,20 @@ Usage:
         run_git("init")
     elif cmd == "push":
         message = " ".join(sys.argv[2:]) if len(sys.argv) > 2 else "update"
+
+        # Check if HEAD exists
+        result = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if result.returncode != 0:
+            run_git("checkout", "-b", "main")
+
         run_git("add", ".")
-        run_git("commit", "-m", message)
-        run_git("push")
+        # Only commit if there are staged changes
+        result = subprocess.run(["git", "diff", "--cached", "--quiet"])
+        if result.returncode != 0:
+            run_git("commit", "-m", message)
+
+        # Set upstream automatically
+        set_upstream()
     elif cmd == "pull":
         run_git("pull")
     elif cmd == "status":
